@@ -71,7 +71,7 @@ Canvas 2D only, so edits are instant and free. Box on display must not depend on
 `composer.ts` does not import from `main.ts`, so it works with saved files and no scan.
 
 ### 10. Same code locally and on Vercel
-Locally `src/server.ts` serves `web/` through Vite middleware. On Vercel (`VERCEL` is set) it only exports the Express app, and `npm run build` puts the page in `public/`.
+Locally `src/server.ts` serves `web/` through Vite middleware. On Vercel (`VERCEL` is set) it only exports the Express app: `npm run build` puts the page in `public/`, which Vercel serves as static files, and `api/index.ts` runs the app as a function for `/api/*` (see `vercel.json`). Vercel's Express preset is not used, because it deployed the server without the built page.
 
 Vercel limits shape the code:
 - Requests and responses are capped at 4.5 MB. The browser re-encodes scans as JPEG of at most 3000 px and 3.5 MB, upscaled scans come back under 3 MB, and generated images are written as a stream.
