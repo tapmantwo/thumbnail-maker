@@ -15,7 +15,8 @@ export async function prepare(scan: Buffer): Promise<{ scan: Buffer; upscaled: b
   const { width, height } = await sharp(png).metadata();
   if (Math.max(width, height) >= 1600) return { scan: png, upscaled: false };
   // Direct upsampling rejects any text input.
-  const larger = await generateImage([image(png)], { image_size: '4K' });
+  // Leaves time for detection in the same request.
+  const larger = await generateImage([image(png)], { image_size: '4K' }, 140_000);
   return { scan: await sharp(larger).png().toBuffer(), upscaled: true };
 }
 

@@ -1,6 +1,6 @@
 # Box Art Thumbnails
 
-Local web app that turns a scan of a retro game's front cover into a YouTube thumbnail. Single user (the owner makes videos about old games), running on Windows.
+Web app that turns a scan of a retro game's front cover into a YouTube thumbnail. Single user (the owner makes videos about old games), developed on Windows, run locally or on Vercel.
 
 Read before changing anything:
 
@@ -11,7 +11,8 @@ Read before changing anything:
 ## Commands
 
 - `npm start`: http://localhost:5173. Restart after any change (hot reload is off).
-- `npm run check`: type check. There is no build step.
+- `npm run check`: type check.
+- `npm run build`: builds the page for Vercel. Not needed locally.
 
 ## Rules
 

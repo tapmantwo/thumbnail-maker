@@ -4,12 +4,16 @@
   "description": "",
   "scripts": {
     "start": "node src/server.ts",
-    "check": "tsc"
+    "check": "tsc",
+    "build": "vite build web --outDir ../public --emptyOutDir"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "dependencies": {
     "express": "^5.3.0",
     "multer": "^2.5.0",

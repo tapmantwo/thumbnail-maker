@@ -14,9 +14,11 @@ compare/          model comparison and pipeline experiments
 
 | Endpoint | In | Out |
 | --- | --- | --- |
-| `POST /api/scan` | multipart `scan` | preview, `upscaled`, detection |
-| `POST /api/background` | mask PNG, art area, notes | JPG |
-| `POST /api/logo` | logo box, notes | PNG |
+| `POST /api/scan` | `scan` | JSON: `upscaled`, detection, and the scan only if upscaled |
+| `POST /api/background` | `scan`, `mask` PNG, art area, notes | JPG |
+| `POST /api/logo` | `scan`, logo box, notes | PNG |
+
+All requests are multipart.
 
 Boxes are fractions (0-1) of the scan, so they are independent of preview size.
 
@@ -58,15 +60,22 @@ The crop around the logo is sent with a transparent background requested. The re
 ### 7. Upscale before detection
 Scans whose long edge is under 1600 px go through direct upsampling. It rejects any text prompt.
 
-### 8. One scan in server memory
-Nothing is written to disk, and there are no sessions. This suits one user with one tab; a second tab would replace the first tab's scan.
+### 8. The server keeps nothing between requests
+The browser holds the scan and sends it with every generation, because Vercel may run each request on a different instance. Nothing is written to disk.
 
-The server listens on 127.0.0.1 only and rejects cross-origin API calls, because each call costs money.
+API calls cost money, so cross-origin calls are rejected. Locally the server listens on 127.0.0.1 only. The app has **no login of its own**: when deployed it relies entirely on Vercel Deployment Protection.
 
 ### 9. Editor and box on display run in the browser
 Canvas 2D only, so edits are instant and free. Box on display must not depend on any API call: `composer.setScan` is called before upload so it still works when the scan is refused.
 
 `composer.ts` does not import from `main.ts`, so it works with saved files and no scan.
+
+### 10. Same code locally and on Vercel
+Locally `src/server.ts` serves `web/` through Vite middleware. On Vercel (`VERCEL` is set) it only exports the Express app, and `npm run build` puts the page in `public/`.
+
+Vercel limits shape the code:
+- Requests and responses are capped at 4.5 MB. The browser re-encodes scans as JPEG of at most 3000 px and 3.5 MB, upscaled scans come back under 3 MB, and generated images are written as a stream.
+- Requests are capped at 300 s, so each Google call has a time limit that includes its retries.
 
 ## Costs (approximate)
 

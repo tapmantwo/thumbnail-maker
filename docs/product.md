@@ -56,6 +56,10 @@ From a flat scan of a game box front, produce the parts of a YouTube thumbnail a
 **Feedback**
 - Every slow action shows a spinner and elapsed time next to where it was started. Without this the app looked like it had crashed.
 
+**Hosting**
+- The owner wants to use it from several devices, including when the PC is off, so it is to be deployed to Vercel. Chosen over Tailscale or a private server.
+- Only the owner may use it: Vercel Authentication on **All Deployments**.
+
 ## Declined or deferred
 
 - YouTube timestamp guide, small-size preview
@@ -68,6 +72,8 @@ From a flat scan of a game box front, produce the parts of a YouTube thumbnail a
 Built and in use.
 
 **Not yet verified**
+- Deployment to Vercel: prepared, never deployed
+- Use on a phone or tablet
 - Painting, erasing, adding removal boxes and unticking items in the browser
 - Automatic upscaling inside the app (only tried in the model comparison)
 - Box on display with the real Marvel scan

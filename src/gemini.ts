@@ -13,7 +13,9 @@ export const image = (data: Buffer, referenceType?: 'base_image' | 'mask'): Cont
   ...(referenceType && { annotations: [{ type: 'image_metadata', reference_type: referenceType }] }),
 });
 
-async function interact(body: object): Promise<Content[]> {
+/** The time limit covers all retries, to stay within Vercel's 300 seconds per request. */
+async function interact(body: object, timeout: number): Promise<Content[]> {
+  const signal = AbortSignal.timeout(timeout);
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(API, {
       method: 'POST',
@@ -23,7 +25,9 @@ async function interact(body: object): Promise<Content[]> {
         'Api-Revision': '2026-05-20',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(300_000),
+      signal,
+    }).catch((error) => {
+      throw signal.aborted ? new Error('Google took too long to reply. Try again.') : error;
     });
     const json: any = await res.json().catch(() => ({}));
     if (res.ok) {
@@ -36,8 +40,8 @@ async function interact(body: object): Promise<Content[]> {
   }
 }
 
-export async function generateImage(input: Content[], format: object = {}): Promise<Buffer> {
-  const output = await interact({ model: IMAGE_MODEL, input, response_format: { type: 'image', ...format } });
+export async function generateImage(input: Content[], format: object = {}, timeout = 270_000): Promise<Buffer> {
+  const output = await interact({ model: IMAGE_MODEL, input, response_format: { type: 'image', ...format } }, timeout);
   const result = output.filter((c) => c.type === 'image').at(-1);
   if (!result?.data) {
     const reason = output.find((c) => c.type === 'text')?.text;
@@ -48,7 +52,7 @@ export async function generateImage(input: Content[], format: object = {}): Prom
 
 export async function generateJson<T>(input: Content[], schema: object): Promise<T> {
   const request = { input, response_format: { type: 'text', mime_type: 'application/json', schema } };
-  const output = await interact({ model: VISION_MODELS[0], ...request })
-    .catch(() => interact({ model: VISION_MODELS[1], ...request }));
+  const output = await interact({ model: VISION_MODELS[0], ...request }, 60_000)
+    .catch(() => interact({ model: VISION_MODELS[1], ...request }, 60_000));
   return JSON.parse(output.filter((c) => c.type === 'text').map((c) => c.text).join(''));
 }

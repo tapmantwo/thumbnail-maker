@@ -3,7 +3,6 @@ import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 
 const dir = 'tests/out';
-const png = `data:image/png;base64,${readFileSync('compare/out/pipeline-logo.png').toString('base64')}`;
 const box = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fail = false;
@@ -16,7 +15,8 @@ await page.route('**/api/*', async (route) => {
   await wait(2500);
   if (fail) return route.fulfill({ status: 500, json: { error: 'Model is busy' } });
   const scan = route.request().url().endsWith('/scan');
-  await route.fulfill({ json: scan ? { preview: png, upscaled: false, detection: { artArea: box, logo: box, remove: [] } } : { image: png } });
+  if (scan) return route.fulfill({ json: { upscaled: false, detection: { artArea: box, logo: box, remove: [] } } });
+  await route.fulfill({ contentType: 'image/png', body: readFileSync('compare/out/pipeline-logo.png') });
 });
 const state = (kind) => page.evaluate((k) => ({
   progress: document.getElementById(`${k}-progress`).hidden ? null : document.getElementById(`${k}-progress`).textContent,

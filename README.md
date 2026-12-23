@@ -15,6 +15,18 @@ If the AI refuses a box (for example, licensed characters), or you would rather 
 2. `npm install`
 3. `npm start`, then open http://localhost:5173
 
+## Deploy to Vercel
+
+The app has no login, so anyone who can open it can spend your Google credit. Keep this order:
+
+1. Create the Vercel project (`npx vercel link`, or import the Git repository). Do not add the key yet; the first deployment will fail to start, which is expected.
+2. In **Settings > Deployment Protection**, choose **Vercel Authentication** and **All Deployments**. The default leaves the main address public.
+3. Add `GEMINI_API_KEY` in **Settings > Environment Variables**, then redeploy (`npx vercel --prod`).
+4. Set a spending limit with Google.
+5. Open the address while signed out and check that it asks you to log in.
+
+Vercel's Hobby plan is for non-commercial use only.
+
 Scans are sent to Google for processing. The app itself saves nothing; download the results you want to keep.
 
 Each generation is charged, including retries: roughly $0.06 per image, plus about $0.12 when a low resolution scan has to be upscaled.

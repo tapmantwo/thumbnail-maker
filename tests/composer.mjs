@@ -55,12 +55,12 @@ await page.selectOption('#dim-area', 'all');
 await page.screenshot({ path: `${dir}/composer-all.png`, fullPage: true });
 
 // Freshly generated images should reach the editor and keep placement on regeneration.
-const bg = `data:image/jpeg;base64,${readFileSync(`${out}/pipeline-background.jpg`).toString('base64')}`;
-const lg = `data:image/png;base64,${readFileSync(`${out}/pipeline-logo.png`).toString('base64')}`;
 const box = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
 await page.route('**/api/*', (route) => {
   const url = route.request().url();
-  route.fulfill({ json: url.endsWith('/scan') ? { preview: lg, upscaled: false, detection: { artArea: box, logo: box, remove: [] } } : { image: url.endsWith('/logo') ? lg : bg } });
+  if (url.endsWith('/scan')) return route.fulfill({ json: { upscaled: false, detection: { artArea: box, logo: box, remove: [] } } });
+  const file = url.endsWith('/logo') ? 'pipeline-logo.png' : 'pipeline-background.jpg';
+  route.fulfill({ contentType: file.endsWith('png') ? 'image/png' : 'image/jpeg', body: readFileSync(`${out}/${file}`) });
 });
 await page.setInputFiles('#file', 'samples/image.png');
 await page.waitForSelector('#editor:not([hidden])');

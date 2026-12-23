@@ -9,7 +9,9 @@ const view = stage.getContext('2d')!;
 const paint = document.createElement('canvas');
 const brush = paint.getContext('2d')!;
 
-const preview = new Image();
+const preview = document.createElement('canvas');
+/** The scan as sent to the server, which does not keep it between requests. */
+let scan: Blob;
 let items: Item[] = [];
 let artArea: Box;
 let logoArea: Box;
@@ -42,17 +44,54 @@ function progress(id: string, message: string) {
   };
 }
 
-async function api(path: string, body: FormData | object) {
-  const form = body instanceof FormData;
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: form ? {} : { 'Content-Type': 'application/json' },
-    body: form ? body : JSON.stringify(body),
-  });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error);
-  return json;
+async function api(path: string, body: Record<string, string | Blob>) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(body)) form.set(key, value);
+  const res = await fetch(path, { method: 'POST', body: form });
+  if (res.ok) return res;
+  // Errors from the hosting itself are not JSON.
+  const json = await res.json().catch(() => undefined);
+  const reasons: Record<number, string> = {
+    401: 'Your sign-in has expired. Reload the page.',
+    413: 'The scan is too large to send.',
+    504: 'The server took too long. Try again.',
+  };
+  throw new Error(reasons[res.status] ?? json?.error ?? `The request failed (${res.status}).`);
 }
+
+// Vercel rejects requests over 4.5 MB, and the mask is sent along with the scan.
+const MAX_SCAN_BYTES = 3_500_000;
+
+function resized(image: ImageBitmap | HTMLImageElement, limit: number) {
+  const scale = Math.min(1, limit / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+  new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!), type, quality));
+
+async function shrink(file: File) {
+  const image = await createImageBitmap(file);
+  for (let limit = 3000; ; limit -= 400) {
+    const blob = await toBlob(resized(image, limit), 'image/jpeg', 0.95);
+    if (blob.size <= MAX_SCAN_BYTES || limit <= 1800) return blob;
+  }
+}
+
+const readDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsDataURL(blob);
+  });
 
 function fill(context: CanvasRenderingContext2D, box: Box) {
   context.fillRect(box.x * stage.width, box.y * stage.height, box.width * stage.width, box.height * stage.height);
@@ -88,7 +127,7 @@ function mask() {
   const context = canvas.getContext('2d')!;
   items.filter((item) => item.on).forEach((item) => fill(context, item));
   context.drawImage(paint, 0, 0);
-  return canvas.toDataURL('image/png');
+  return toBlob(canvas, 'image/png');
 }
 
 function listItems() {
@@ -119,13 +158,14 @@ async function open(file: File) {
   const done = progress('upload-progress', 'Reading the box and finding logos. Low resolution scans are upscaled first, which takes longer.');
   let failure: string | undefined;
   try {
-    const form = new FormData();
-    form.set('scan', file);
-    const result: { preview: string; upscaled: boolean; detection: Detection } = await api('/api/scan', form);
-    preview.src = result.preview;
-    await preview.decode();
-    stage.width = paint.width = preview.width;
-    stage.height = paint.height = preview.height;
+    const sent = await shrink(file);
+    const response = await api('/api/scan', { scan: sent });
+    const result: { scan?: string; upscaled: boolean; detection: Detection } = await response.json();
+    scan = result.scan ? await (await fetch(result.scan)).blob() : sent;
+    const small = resized(await createImageBitmap(scan), 1400);
+    stage.width = paint.width = preview.width = small.width;
+    stage.height = paint.height = preview.height = small.height;
+    preview.getContext('2d')!.drawImage(small, 0, 0);
     baseName = file.name.replace(/\.[^.]+$/, '');
     ({ artArea, logo: logoArea } = result.detection);
     items = [{ ...logoArea, label: 'Game logo', on: true }, ...result.detection.remove.map((item) => ({ ...item, on: true }))];
@@ -160,8 +200,10 @@ async function generate(kind: 'background' | 'logo') {
   let failure: string | undefined;
   try {
     const notes = $<HTMLInputElement>(`${kind}-notes`).value.trim();
-    const body = kind === 'background' ? { mask: mask(), artArea, notes } : { box: logoArea, notes };
-    const { image } = await api(`/api/${kind}`, body);
+    const body: Record<string, string | Blob> =
+      kind === 'background' ? { scan, mask: await mask(), artArea: JSON.stringify(artArea), notes } : { scan, box: JSON.stringify(logoArea), notes };
+    const response = await api(`/api/${kind}`, body);
+    const image = await readDataUrl(await response.blob());
     if (name !== baseName) return;
     $<HTMLImageElement>(`${kind}-image`).src = image;
     Object.assign($<HTMLAnchorElement>(`${kind}-save`), {

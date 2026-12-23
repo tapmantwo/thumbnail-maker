@@ -3,3 +3,5 @@ node_modules/
 samples/
 compare/out/
 tests/out/
+public/
+.vercel/
